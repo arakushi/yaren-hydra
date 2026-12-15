@@ -6,7 +6,7 @@
 
 // ── SETUP ──
 W = 4800; H = 800            // master, full sharpness. If it runs slowly: W = 2400; H = 400
-await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@3a4ecdc/what-remains-v7/dist/wr-world.js")
+await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@805fba5/what-remains-v7/dist/wr-world.js")
 setResolution(W, H)
 cv = document.querySelector('canvas')
 Object.assign(cv.style, { position: 'fixed', left: 0, top: '50%', width: '100vw', height: (100 / 6) + 'vw', transform: 'translateY(-50%)' })
