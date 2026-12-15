@@ -7,7 +7,7 @@ REC_MBPS = 40      // video bitrate. 40 ≈ 1.2 GB for 4 min · 25 ≈ 750 MB ·
 REC_FPS = 60       // 30 halves the work for the encoder if the recording stutters
 GRAIN = 0          // film grain off: per pixel noise that changes every frame is the most expensive thing to compress
 
-await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@f406ed8/what-remains-v7/dist/wr-world-rec.js")
+await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@2cce53b/what-remains-v7/dist/wr-world-rec.js")
 setResolution(W, H)
 cv = document.querySelector('canvas')
 Object.assign(cv.style, { position: 'fixed', left: 0, top: '50%', width: '100vw', height: (100 / 6) + 'vw', transform: 'translateY(-50%)' })
