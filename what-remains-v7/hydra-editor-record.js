@@ -39,26 +39,6 @@ compose(o1, o2, o3, s0,
   .out(o0)
 render(o0)
 
-// ── RECORDER ──
-rec = () => {
-  if (window.REC) return console.log('already recording')
-  const types = ['video/mp4;codecs=avc1.640034', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
-  const type = types.find((x) => MediaRecorder.isTypeSupported(x))
-  const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm'
-  const mr = new MediaRecorder(cv.captureStream(REC_FPS), { mimeType: type, videoBitsPerSecond: REC_MBPS * 1e6 })
-  const chunks = []
-  mr.ondataavailable = (e) => e.data.size && chunks.push(e.data)
-  mr.onstop = () => {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob(chunks, { type: type.split(';')[0] }))
-    a.download = `what-remains-${W}x${H}-${REC_FPS}fps.${ext}`
-    a.click(); window.REC = null; LOOP = 1
-    console.log('recording saved')
-  }
-  LOOP = 0; go(0)
-  mr.start(1000)
-  window.REC = mr
-  setTimeout(() => mr.state !== 'inactive' && mr.stop(), 240500)
-  console.log('recording', type, REC_MBPS + ' Mbps')
-}
-stopRec = () => window.REC && window.REC.stop()
+// ── RECORDER ── (type rec() on its own line and press Ctrl+Enter · stopRec() ends early)
+rec = () => WRK.record({ canvas: cv, fps: REC_FPS, mbps: REC_MBPS, seconds: 240, start: () => { LOOP = 0; go(0) }, end: () => { LOOP = 1 } })
+stopRec = () => WRK.stopRecord()
