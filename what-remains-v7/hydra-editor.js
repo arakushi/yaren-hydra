@@ -5,15 +5,18 @@
 // s0 has three bands: 0 stones · 1 dust · 2 lines and light traces.
 
 // ── SETUP ──
-W = 4800; H = 800            // master, full sharpness. If it runs slowly: W = 2400; H = 400
-await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@805fba5/what-remains-v7/dist/wr-world.js")
+QUALITY = 'performance'      // 'preview' 2400×400 · 'performance' 4800×800 · 'ultra' 9600×1600 internal (heavy)
+OUT_W = QUALITY === 'preview' ? 2400 : 4800; OUT_H = OUT_W / 6
+S = QUALITY === 'ultra' ? 2 : 1
+W = OUT_W * S; H = OUT_H * S
+await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@2e7ba52/what-remains-v7/dist/wr-world.js")
 setResolution(W, H)
 cv = document.querySelector('canvas')
 Object.assign(cv.style, { position: 'fixed', left: 0, top: '50%', width: '100vw', height: (100 / 6) + 'vw', transform: 'translateY(-50%)' })
 document.body.style.background = '#000'
 REPO = "https://raw.githubusercontent.com/arakushi/yaren-hydra/main/"
-WORLD = await WRK.createWorld({ W, H, quality: W >= 4800 ? 1 : 0.6, assetBase: REPO, assetFallback: REPO })
-s0.init({ src: WORLD.canvas, dynamic: true })
+WORLD = await WRK.createWorld({ W, H, quality: { preview: 0.7, performance: 1, ultra: 1.6 }[QUALITY], scale: S, antialias: S < 1.5, assetBase: REPO, assetFallback: REPO })
+s0.init({ src: WORLD.canvas, dynamic: true }, { min: 'linear', mag: 'linear' })
 WRK.defineHydra({ flip: true })
 
 // ── CLOCK + CONTROLS ──
@@ -33,9 +36,9 @@ f = () => P.flush ? 0 : 1
 // o1 · lines and light traces, with persistence
 src(o1).fadeTo(() => P.traceMem * f(), 0.0035).maxIn(bandAt(s0, 2), 1).out(o1)
 // o2 · dust, curling feedback turns grains into silk
-src(o2).modulate(noise(1.3, 0.03), 0.0011).fadeTo(() => P.dustMem * f(), 0.003).maxIn(bandAt(s0, 1), 1).out(o2)
+src(o2).modulate(noise(1.3, 0.03), 0.0006).fadeTo(() => P.dustMem * f(), 0.003).maxIn(bandAt(s0, 1), 1).out(o2)
 // o3 · vertical colour lines rising out of the painted stones (Living)
-src(o3).scrollY(() => -1.6 / H).fadeTo(() => (0.9 + 0.04 * P.climax) * f(), 0.004)
+src(o3).scrollY(() => -1.6 / OUT_H).fadeTo(() => (0.9 + 0.04 * P.climax) * f(), 0.004)
   .maxIn(vbleed(s0, () => P.bleed, () => P.thin, () => P.t), 1).out(o3)
 // o0 · composite: scanlines, block fragments, RGB split, pulses every 9 s, grade, fade
 compose(o1, o2, o3, s0,
