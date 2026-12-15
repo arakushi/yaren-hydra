@@ -6,9 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  #out { position: fixed; left: 0; top: 50%; width: 100vw; height: calc(100vw / 6); transform: translateY(-50%); image-rendering: auto; display: block; }
+  #hy, #out { display: none; }
+  canvas.shown { display: block !important; }
+  #hy, #out { position: fixed; left: 0; top: 50%; width: 100vw; height: calc(100vw / 6); transform: translateY(-50%); image-rendering: auto; }
   /* projection: fill the output exactly (the display or video wall is set to 4800 × 800) */
-  body.projection #out { top: 0; height: 100vh; transform: none; }
+  body.projection canvas.shown { top: 0; height: 100vh; transform: none; }
   body.projection { cursor: none; }
   body.projection #panel, body.hide-ui #panel, body.exporting #panel .keys { display: none; }
   #panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace;
@@ -27,6 +29,7 @@
 <script src="./lib/hydra-synth.js"></script>
 </head>
 <body>
+<canvas id="hy"></canvas>
 <canvas id="out"></canvas>
 <div id="panel">loading stones…</div>
 <script type="module" src="./js/main.js"></script>

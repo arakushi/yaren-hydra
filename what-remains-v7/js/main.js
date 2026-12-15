@@ -1,46 +1,88 @@
 // WHAT REMAINS · From Space to Place · v7
-// Bootstrap, master clock, playback controls, seeking, recording and frame export.
+// Bootstrap, quality modes, master clock, playback controls, seeking, recording and offline export.
 //
-// URL options
-//   ?res=preview   1200 × 200 (default while developing)
-//   ?res=half      2400 × 400
-//   ?res=master    4800 × 800 (default with mode=projection)
-//   ?w=3000        any width divisible by 3 (height = width / 6)
+// QUALITY MODES  (?quality=…)
+//   preview       2400 × 400 output, rendered natively                        (default while developing)
+//   performance   4800 × 800 output, rendered natively, MSAA on the 3D layer  (default for projection)
+//   ultra         4800 × 800 output, everything rendered internally at 9600 × 1600 and downsampled 2:1.
+//                 If the GPU cannot hold 9600 × 1600 (texture, renderbuffer, viewport limits), the highest
+//                 stable 6:1 internal size is chosen automatically. Meant for offline export.
+// Other options
 //   ?mode=projection   clean output: no panel, no cursor, stretched to the window, autoplay
-//   ?t=95          start at this second
-//   ?loop=0        stop at 4:00 instead of looping (projection loops by default)
-//   ?q=0.5         particle quality (default 1 in master, 0.6 in preview)
-import * as THREE from 'three'
+//   ?t=95              start at this second          ?loop=0   stop at 4:00
+//   ?q=1.4             particle density multiplier  (preview 0.7 · performance 1 · ultra 1.6)
 import { createWorld } from './world.js'
 import { buildHydra } from './hydra-comp.js'
 import { params, DURATION, PHASES } from './timeline.js'
 
 const Q = new URLSearchParams(location.search)
 const MODE = Q.get('mode') || 'dev'
-const RES = Q.get('res') || (MODE === 'projection' ? 'master' : 'preview')
-let W = { preview: 1200, half: 2400, master: 4800 }[RES] || 1200
-if (Q.get('w')) W = Math.max(300, Math.round(+Q.get('w') / 3) * 3)
-const H = Math.round(W / 6)
-const QUALITY = +(Q.get('q') || (W >= 4800 ? 1 : W >= 2400 ? 0.8 : 0.6))
+const LEGACY = { preview: 'preview', half: 'preview', master: 'performance' }
+const QMODE = Q.get('quality') || LEGACY[Q.get('res')] || (MODE === 'projection' ? 'performance' : 'preview')
+const OUT_W = QMODE === 'preview' ? 2400 : 4800
+const OUT_H = OUT_W / 6
 const LOOP = Q.get('loop') ? Q.get('loop') !== '0' : MODE === 'projection'
 const TEST = Q.has('test')
 
-const out = document.getElementById('out')
-out.width = W; out.height = H
+// ── GPU check: pick the internal scale ──
+function gpuCaps() {
+  const c = document.createElement('canvas')
+  const gl = c.getContext('webgl2') || c.getContext('webgl')
+  if (!gl) return { maxTex: 4096, maxRB: 4096, maxVP: [4096, 4096], name: 'unknown' }
+  const ext = gl.getExtension('WEBGL_debug_renderer_info')
+  const caps = {
+    maxTex: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    maxRB: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    maxVP: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+    name: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'GPU',
+  }
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  return caps
+}
+const CAPS = gpuCaps()
+function pickScale(want) {
+  const lim = Math.min(CAPS.maxTex, CAPS.maxRB, CAPS.maxVP[0], CAPS.maxVP[1])
+  for (let s = want; s >= 1; s -= 0.25) {
+    const w = OUT_W * s, h = OUT_H * s
+    // 3D canvas is w × 3h (three layers), hydra buffers are w × h
+    if (w <= lim && 3 * h <= lim && Number.isInteger(w / 3) && Number.isInteger(h)) return s
+  }
+  return 1
+}
+const SCALE = QMODE === 'ultra' ? pickScale(+(Q.get('scale') || 2)) : 1
+const W = OUT_W * SCALE, H = OUT_H * SCALE                       // internal rendering size
+const QUALITY = +(Q.get('q') || ({ preview: 0.7, performance: 1, ultra: 1.6 }[QMODE] || 1))
+
+const hy = document.getElementById('hy')                         // hydra renders here (internal size)
+const out = document.getElementById('out')                       // what is shown and exported (output size)
+hy.width = W; hy.height = H
+out.width = OUT_W; out.height = OUT_H
+const show = SCALE > 1 ? out : hy
+show.classList.add('shown')
+const ctx2d = SCALE > 1 ? out.getContext('2d', { alpha: false }) : null
 document.body.classList.add(MODE)
-// one context with preserveDrawingBuffer so frames can be exported; hydra (regl) reuses it
-out.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false, premultipliedAlpha: false })
+// preserveDrawingBuffer so frames can be exported; hydra (regl) reuses this context
+hy.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false, premultipliedAlpha: false })
+console.log(`[wr] quality ${QMODE} · internal ${W}×${H} · output ${OUT_W}×${OUT_H} · ${CAPS.name} · max texture ${CAPS.maxTex}`)
+
+// high quality downsample to the output size (at exactly 2× this is a 2 × 2 box average)
+function downsample() {
+  if (!ctx2d) return
+  ctx2d.imageSmoothingEnabled = true
+  ctx2d.imageSmoothingQuality = 'high'
+  ctx2d.drawImage(hy, 0, 0, OUT_W, OUT_H)
+}
 
 // P is read by every Hydra arrow function
 const P = window.P = params(0)
-let FLIP = Q.has('flip') ? Q.get('flip') === '1' : null
+let FLIP = Q.has('flip') ? Q.get('flip') === '1' : true          // measured: the bands arrive in reverse order
 
 async function boot() {
-  const world = await createWorld({ W, H, quality: QUALITY, assetBase: '../taslar/', assetFallback: 'https://raw.githubusercontent.com/arakushi/yaren-hydra/main/' })
-  const hydra = new Hydra({ canvas: out, width: W, height: H, autoLoop: false, detectAudio: false, makeGlobal: true, precision: 'highp', enableStreamCapture: false })
-  s0.init({ src: world.canvas, dynamic: true })
-  if (FLIP === null) FLIP = true   // measured: bands arrive in reverse order
-  buildHydra({ P, H, flip: FLIP })
+  const world = await createWorld({ W, H, quality: QUALITY, scale: SCALE, antialias: SCALE < 1.5,
+    assetBase: '../taslar/', assetFallback: 'https://raw.githubusercontent.com/arakushi/yaren-hydra/main/' })
+  const hydra = new Hydra({ canvas: hy, width: W, height: H, autoLoop: false, detectAudio: false, makeGlobal: true, precision: 'highp', enableStreamCapture: false })
+  s0.init({ src: world.canvas, dynamic: true }, { min: 'linear', mag: 'linear' })
+  buildHydra({ P, H: OUT_H, flip: FLIP })
 
   // ── one frame at time t ──
   function frame(t) {
@@ -52,6 +94,7 @@ async function boot() {
     world.render()
     hydra.synth.time = t
     hydra.tick(0)
+    downsample()
   }
 
   // ── clock ──
@@ -99,7 +142,7 @@ async function boot() {
       for (let n = first; n < lastF && exporting; n++) {
         const tt = n / fps
         frame(tt)
-        const blob = await new Promise((r) => out.toBlob(r, type, 0.95))
+        const blob = await new Promise((r) => show.toBlob(r, type, 0.97))
         const fh = await dir.getFileHandle(`wr_${String(n).padStart(6, '0')}.${ext}`, { create: true })
         const w = await fh.createWritable(); await w.write(blob); await w.close()
         t = tt
@@ -116,14 +159,14 @@ async function boot() {
   let rec = null
   function toggleRecord() {
     if (rec) { rec.stop(); return }
-    const stream = out.captureStream(60)
+    const stream = show.captureStream(60)
     const chunks = []
-    rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: Math.round(W * H * 60 * 0.15) })
+    rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: Math.round(OUT_W * OUT_H * 60 * 0.2) })
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
     rec.onstop = () => {
       const a = document.createElement('a')
       a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }))
-      a.download = `what-remains-${W}x${H}.webm`; a.click(); rec = null
+      a.download = `what-remains-${OUT_W}x${OUT_H}.webm`; a.click(); rec = null
     }
     rec.start(1000)
   }
@@ -139,7 +182,7 @@ async function boot() {
   })
 
   // test hooks (headless checks and keyframe sheets)
-  window.WR = { frame, seek, params, W, H, flip: FLIP, world, setPlaying: (p) => { playing = p } }
+  window.WR = { frame, seek, params, W, H, OUT_W, OUT_H, SCALE, QMODE, caps: CAPS, flip: FLIP, world, setPlaying: (p) => { playing = p } }
 
   seek(t, t > 0 ? 2.5 : 0)
   if (!TEST) requestAnimationFrame(loop)
@@ -157,7 +200,7 @@ function detectFlip(world, hydra) {
   r.setScissorTest(false)
   src(s0).out(o0); render(o0)
   hydra.tick(0)
-  const gl = document.getElementById('out').getContext('webgl')
+  const gl = document.getElementById('hy').getContext('webgl')
   const px = new Uint8Array(4)
   gl.readPixels(1, gl.drawingBufferHeight - 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)   // top row of the output
   // unflipped: texture v = 1 is the top of the source canvas, where band 2 lives (white)
@@ -178,8 +221,8 @@ function makeUI(api) {
     <div class="row">${PHASES.map((p) => `<button data-t="${p.t}">${p.name} ${fmt(p.t).slice(0, 5)}</button>`).join('')}
       <input id="goto" placeholder="mm:ss or s" size="7"><button data-a="goto">go</button></div>
     <div class="row">
-      <a href="?res=preview">preview 1200×200</a> <a href="?res=half">2400×400</a> <a href="?res=master">master 4800×800</a>
-      <a href="?mode=projection">projection</a>
+      <a href="?quality=preview">preview 2400×400</a> <a href="?quality=performance">performance 4800×800</a>
+      <a href="?quality=ultra">ultra 9600×1600 → 4800×800</a> <a href="?mode=projection">projection</a>
       <button data-a="seams">wall seams</button><button data-a="rec">record webm</button>
       <button data-a="export">export frames</button><button data-a="stop">stop export</button>
       <span id="msg"></span>
@@ -195,7 +238,7 @@ function makeUI(api) {
     if (a === 'rec') api.toggleRecord(); if (a === 'stop') api.stopExport()
     if (a === 'goto') api.seek(parse($('goto').value))
     if (a === 'export') {
-      const fps = +(prompt('Frames per second', '60') || 60)
+      const fps = +(prompt('Frames per second (offline, every frame is rendered exactly)', '60') || 60)
       const range = (prompt('From, to (seconds)', `0, ${DURATION}`) || `0, ${DURATION}`).split(',').map(Number)
       api.exportFrames({ fps, from: range[0] || 0, to: range[1] || DURATION })
     }
@@ -219,7 +262,7 @@ function makeUI(api) {
     update(t, playing, fps, msg) {
       $('clock').textContent = fmt(t) + (playing ? '' : ' ‖')
       $('phase').textContent = [...PHASES].reverse().find((p) => t >= p.t)?.name || ''
-      $('fps').textContent = fps ? `${fps.toFixed(0)} fps · ${W}×${H}` : ''
+      $('fps').textContent = (fps ? `${fps.toFixed(0)} fps · ` : '') + `${QMODE} · internal ${W}×${H} → ${OUT_W}×${OUT_H} · ${window.HYDRA_BUFFER_TYPE || ''} buffers`
       if (!scrubbing) $('scrub').value = t
       if (msg !== undefined) $('msg').textContent = msg
     },

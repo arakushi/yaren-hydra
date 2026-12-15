@@ -14,10 +14,10 @@ import { createLines } from './lines.js'
 import { createDust } from './dust.js'
 import { createStones, loadStoneImages } from './stones.js'
 
-export async function createWorld({ W, H, quality, assetBase, assetFallback }) {
+export async function createWorld({ W, H, quality, assetBase, assetFallback, scale = 1, antialias = true }) {
   const canvas = document.createElement('canvas')
   canvas.width = W; canvas.height = H * 3
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(1)
   renderer.setSize(W, H * 3, false)
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace
@@ -36,7 +36,7 @@ export async function createWorld({ W, H, quality, assetBase, assetFallback }) {
   const images = await loadStoneImages(assetBase, assetFallback)
   const stones = await createStones({ images, quality })
   const lines = createLines()
-  const dust = createDust({ count: Math.round(60000 * quality), sources: 46, steps: quality < 0.5 ? 20 : 30 })
+  const dust = createDust({ count: Math.round(70000 * quality), sources: 46, steps: quality < 0.7 ? 24 : quality < 1.2 ? 32 : 40 })
 
   const scenes = [new THREE.Scene(), new THREE.Scene(), new THREE.Scene()]
   scenes[0].add(stones.group)
@@ -45,12 +45,13 @@ export async function createWorld({ W, H, quality, assetBase, assetFallback }) {
   // the camera rig stays outside the scenes; its matrices are updated by hand every frame
 
   const px = H / 800                                // particle size follows output resolution
+  const lineGain = scale > 1 ? 1 + 0.75 * (scale - 1) : 1   // supersampled 1px lines are thinner, keep their presence
 
   function update(P) {
     rig.rotation.y = P.yaw
     rig.updateMatrixWorld(true)
     stones.update(P, px)
-    lines.update(P)
+    lines.update(P, lineGain)
     dust.update(P, px)
   }
 

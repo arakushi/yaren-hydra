@@ -60,14 +60,14 @@ export function createDust({ count = 60000, sources = 72, steps = 26 } = {}) {
         vec4 mv = viewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * mv;
         float dist = -mv.z;
-        gl_PointSize = uPx * (1.1 + .9 * aSeed.w) * clamp(9. / dist, .7, 1.6);
+        gl_PointSize = uPx * (.75 + .7 * aSeed.w) * clamp(9. / dist, .7, 1.5);   // fine, individually readable grains
         if (vA < .002) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: /* glsl */`
       varying vec3 vCol; varying float vA;
       void main() {
         vec2 q = gl_PointCoord - .5;
-        float d = smoothstep(.5, .1, length(q));
+        float d = smoothstep(.5, .15, length(q));
         gl_FragColor = vec4(vCol * vA * d, 1.);
       }`,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,

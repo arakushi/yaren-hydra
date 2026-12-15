@@ -348,7 +348,7 @@ export async function createStones({ images, quality = 1 }) {
   atlasTex.colorSpace = THREE.NoColorSpace
   atlasTex.generateMipmaps = true
   atlasTex.minFilter = THREE.LinearMipmapLinearFilter
-  atlasTex.anisotropy = 8
+  atlasTex.anisotropy = 16
   const rr = rngFor('geo')
   const analysis = [], geos = [], heights = []
   for (let i = 0; i < NTEX; i++) {

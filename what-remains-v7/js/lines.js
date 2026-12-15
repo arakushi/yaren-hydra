@@ -127,6 +127,6 @@ export function createLines() {
   obj.frustumCulled = false
   return {
     object: obj,
-    update(P) { mat.uniforms.uTime.value = P.t; mat.uniforms.uAmt.value = P.lines * 1.25; mat.uniforms.uPulse.value = P.pulse || 0 },
+    update(P, gain = 1) { mat.uniforms.uTime.value = P.t; mat.uniforms.uAmt.value = P.lines * 1.25 * gain; mat.uniforms.uPulse.value = P.pulse || 0 },
   }
 }

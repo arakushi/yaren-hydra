@@ -107,15 +107,15 @@ export function defineHydra({ flip = true } = {}) {
       su += vec2(.002, .024) * (pl - .25) * glitch * smoothstep(0., .3, pre.a);
       // RGB channel separation, stronger in some column bands
       float cb = ${HASH('vec2(floor(uv.x * 36.), 7.)')};
-      vec2 sp = vec2(split * (.0006 + .0035 * cb * cb), 0.);
+      vec2 sp = vec2(split * (.0005 + .0024 * cb * cb), 0.);
       vec2 sr = su + sp, sb = su - sp;
       vec4 S = ${band(0, 'su')}, Sr = ${band(0, 'sr')}, Sb = ${band(0, 'sb')};
       S = vec4(Sr.r, S.g, Sb.b, max(S.a, max(Sr.a, Sb.a) * .85));
       // sharpen the material: unsharp mask from four neighbours
-      vec2 px = 1. / resolution.xy;
+      vec2 px = (resolution.y / 800.) / resolution.xy;
       vec2 n1 = su + vec2(px.x, 0.), n2 = su - vec2(px.x, 0.), n3 = su + vec2(0., px.y), n4 = su - vec2(0., px.y);
       vec3 blur = (${band(0, 'n1')}.rgb + ${band(0, 'n2')}.rgb + ${band(0, 'n3')}.rgb + ${band(0, 'n4')}.rgb) * .25;
-      S.rgb = max(S.rgb + (S.rgb - blur) * .55, 0.);
+      S.rgb = max(S.rgb + (S.rgb - blur) * .3, 0.);
 
       vec4 tr = texture2D(tTrace, uv), du = texture2D(tDust, uv), gl = texture2D(tGlitch, uv);
 
@@ -142,6 +142,7 @@ export function defineHydra({ flip = true } = {}) {
       col = mix(col, 1. - exp(-col * 1.6), .35);                   // soft highlight roll off
       col += (${HASH('uv * resolution.xy + fract(t * 7.31) * 911.')} - .5) * .008 * (.25 + l);   // grain, very light
       col *= fade;
+      col += (${HASH('uv * resolution.xy + 3.7')} - .5) / 255.;   // dither: no banding in dark gradients
       col += vec3(1., .1, .1) * seams * step(abs(uv.x * 3. - floor(uv.x * 3. + .5)), 1.5 / resolution.x * 3.) * step(.01, uv.x) * step(uv.x, .99);
       return vec4(max(col, 0.), 1.);`,
   })

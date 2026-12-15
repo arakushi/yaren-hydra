@@ -3171,7 +3171,9 @@ class HydraRenderer {
     this.regl = (0, _regl.default)({
       //  profile: true,
       canvas: this.canvas,
-      pixelRatio: 1 //,
+      pixelRatio: 1,
+      // What Remains patch: high precision feedback buffers where the GPU allows
+      optionalExtensions: ['oes_texture_half_float', 'oes_texture_half_float_linear', 'ext_color_buffer_half_float', 'oes_texture_float', 'oes_texture_float_linear', 'webgl_color_buffer_float']
       // extensions: [
       //   'oes_texture_half_float',
       //   'oes_texture_half_float_linear'
@@ -4351,15 +4353,16 @@ var Output = function ({
   this.init();
   this.pingPongIndex = 0; // for each output, create two fbos for pingponging
 
-  this.fbos = Array(2).fill().map(() => this.regl.framebuffer({
-    color: this.regl.texture({
-      mag: 'nearest',
-      width: width,
-      height: height,
-      format: 'rgba'
-    }),
-    depthStencil: false
-  })); // array containing render passes
+  // What Remains patch: half float ping pong buffers (no banding in slow feedback), 8 bit fallback
+  const R = this.regl;
+  const make = (type, filt) => R.framebuffer({ color: R.texture({ mag: filt, min: filt, width: width, height: height, format: 'rgba', type: type }), depthStencil: false });
+  let type = 'uint8', filt = 'nearest';
+  if (R.hasExtension('oes_texture_half_float') && (R.hasExtension('ext_color_buffer_half_float') || R.hasExtension('webgl_color_buffer_float'))) {
+    type = 'half float'; filt = R.hasExtension('oes_texture_half_float_linear') ? 'linear' : 'nearest';
+  }
+  try { this.fbos = [make(type, filt), make(type, filt)]; } catch (e) { console.warn('[hydra] half float buffers unavailable, using 8 bit', e); type = 'uint8'; this.fbos = [make('uint8', 'nearest'), make('uint8', 'nearest')]; }
+  if (!window.__wrBufLogged) { window.__wrBufLogged = 1; window.HYDRA_BUFFER_TYPE = type; console.log('[hydra] feedback buffers:', type); }
+  // array containing render passes
   //  this.passes = []
 };
 
