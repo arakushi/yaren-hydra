@@ -26,11 +26,11 @@ export const PHASES = [
 
 // ── speeds that get integrated (so motion never jumps when speed changes) ──
 const spin = (t) =>                                  // how fast stones turn about themselves
-  0.10 + 0.20 * ss(45, 90, t) + 0.25 * ss(120, 170, t) + 0.45 * win(170, 194, 198, 214, t)
-  - 0.95 * ss(214, 234, t) * (0.10 + 0.20 + 0.25)
+  0.12 + 0.35 * ss(45, 90, t) + 0.55 * ss(120, 170, t) + 0.9 * win(170, 194, 198, 216, t)
+  - 0.95 * ss(216, 234, t) * (0.12 + 0.35 + 0.55)
 const travel = (t) =>                                // how fast stones travel around the room (crossing walls)
-  0.0 + 0.010 * ss(80, 110, t) + 0.030 * ss(130, 175, t) + 0.035 * win(175, 194, 199, 214, t)
-  - (0.010 + 0.030) * 0.9 * ss(212, 230, t)
+  0.0 + 0.018 * ss(80, 110, t) + 0.05 * ss(130, 175, t) + 0.06 * win(175, 194, 199, 216, t)
+  - (0.018 + 0.05) * 0.9 * ss(214, 230, t)
 const yawRate = (t) =>                               // the whole room turns very slowly in Living
   0.004 * win(160, 185, 205, 225, t)
 
@@ -75,7 +75,7 @@ export function params(t) {
 
   // stones (per stone birth / form / colour are in stones.js and read these masters)
   P.form = t                                             // per stone ramps use t directly
-  P.radius = 1 - 0.18 * win(165, 195, 205, 228, t)       // the field gathers closer at the climax
+  P.radius = 1 - 0.3 * win(160, 192, 208, 228, t)       // the field gathers closer at the climax
   P.spin = SPIN(t)
   P.travel = TRAVEL(t)
   P.yaw = YAW(t)
@@ -92,16 +92,19 @@ export function params(t) {
 
   // PHASE 04 · glitch grows out of the painted surfaces
   const climax = win(185, 195, 198, 210, t)
-  P.glitch = clamp(ss(165, 192, t) * (1 - 0.4 * ss(204, 220, t)) + 0.25 * climax) * (1 - ss(226, 236, t))
-  P.bleed = ss(170, 195, t) * (1 - 0.6 * ss(205, 222, t))                 // vertical colour lines
+  const burst = pulseAt(t, 0) * ss(160, 175, t) * (1 - ss(212, 216, t))   // the peaks: glitch rides on the 9 s pulse
+  const lastGlitch = win(214, 219, 225, 233, t)                             // the end: everything glitches, then turns to dust
+  P.glitch = clamp(ss(165, 192, t) * (1 - 0.4 * ss(204, 214, t)) + 0.3 * climax + 0.6 * burst + 0.9 * lastGlitch) * (1 - ss(232, 238, t))
+  P.bleed = clamp(ss(170, 195, t) * (1 - 0.5 * ss(205, 214, t)) + 0.4 * burst + 0.8 * lastGlitch) * (1 - ss(230, 237, t))   // vertical colour lines
+  P.climaxBoost = ss(150, 175, t) * (1 - ss(214, 222, t))
   P.split = P.glitch * (0.6 + 0.4 * climax)
   P.scan = P.glitch * (0.5 + 0.5 * climax)
-  P.thin = ss(214, 234, t)                               // glitch lines become thinner and sparser
-  P.sat = 1 + 0.18 * ss(150, 195, t) - 0.6 * ss(224, 238, t)
+  P.thin = ss(226, 236, t)                               // glitch lines become thinner and sparser
+  P.sat = 1.25 + 0.3 * ss(140, 195, t) - 0.9 * ss(226, 238, t)
   P.climax = climax
 
   // PHASE 05 · dissolution
-  P.dissolve = ss(219, 236, t)
+  P.dissolve = ss(221, 236, t)
   P.fade = 1 - 0.72 * ss(226, 238, t) - 0.26 * ss(238, 240, t)
   return P
 }

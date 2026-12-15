@@ -132,7 +132,9 @@ export function defineHydra({ flip = false } = {}) {
       col *= wg;
       float l = dot(col, vec3(.3, .59, .11));
       col = mix(vec3(l), col, sat);
-      col = mix(col, 1. - exp(-col * 1.5), .55);                   // soft highlight roll off
+      col *= 1.55;                                                 // exposure
+      col = mix(col, col * col * (3. - 2. * clamp(col, 0., 1.)), .45);   // contrast: S curve, black stays black
+      col = mix(col, 1. - exp(-col * 1.6), .35);                   // soft highlight roll off
       col += (${HASH('uv * resolution.xy + fract(t * 7.31) * 911.')} - .5) * .022 * (.25 + l);   // grain
       col *= fade;
       col += vec3(1., .1, .1) * seams * step(abs(uv.x * 3. - floor(uv.x * 3. + .5)), 1.5 / resolution.x * 3.) * step(.01, uv.x) * step(uv.x, .99);

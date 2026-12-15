@@ -13,8 +13,8 @@ import { ss, win, clamp, TRAVEL, SPIN, pulseAt } from './timeline.js'
 
 const COLS = 8, ROWS = 5, CELL = 320, NTEX = 35
 const GRID = 72                                   // relief resolution per stone
-const NMAIN = 48, NCHIP = 72
-const PER_STONE_PARTICLES = 1300
+const NMAIN = 90, NCHIP = 150
+const PER_STONE_PARTICLES = 800
 
 // ── loading ──
 function loadImage(url) {
@@ -213,7 +213,7 @@ const STONE_FS = /* glsl */`
     float m = smoothstep(pn - .14, pn + .14, uColor * 1.3 - .12);
     float sc = abs(fract(dot(vUv, vec2(.82, .57)) * 13. + fbm(vUv * 5. + uSeed) * 3.) - .5);
     float scratch = smoothstep(.04, 0., sc) * step(.55, vnoise(vUv * 4. + uSeed * 3.)) * m;
-    vec3 paint = mix(vec3(lum), tex.rgb, 1.22) * 1.05;                     // pigment a little richer than the photo
+    vec3 paint = mix(vec3(lum), tex.rgb, 1.55) * 1.12;                     // pigment a little richer than the photo
     vec3 base = mix(concrete, clamp(paint, 0., 1.), m * (1. - .75 * scratch));
     base = mix(base, base * vec3(.9, .88, .84) + .035, .25 * m * fbm(vUv * 14. + uSeed));   // weathered pigment
     if (uPoster > 0. && vSide > 0.) {
@@ -238,7 +238,7 @@ const STONE_FS = /* glsl */`
     float spec = pow(max(dot(N, normalize(L + V)), 0.), 22.) * (.04 + .3 * chroma * m);
     float rim = pow(1. - abs(dot(N, V)), 3.);
     vec3 lit = base * (vec3(1., .97, .92) * key * 1.15 + vec3(.75, .8, .9) * fill * .3 + .34) * ao * uLight;
-    lit *= 1.4;
+    lit *= 1.75;
     lit += spec * vec3(1., .96, .9) + rim * .16 * base;
     lit += base * uGlow * .45 + rim * uGlow * .25;
     float dist = length(vWPos - cameraPosition);
@@ -284,12 +284,12 @@ function design() {
       // births: a few early arrivals, more through Marks, the crowd for Living
       c.birth = i < 10 ? 46 + 38 * Math.pow(i / 10, 1.15) + range(r, -2, 2)
         : i < 24 ? 88 + 62 * ((i - 10) / 14) + range(r, -3, 3)
-          : 140 + 26 * ((i - 24) / 24) + range(r, -2, 2)
+          : 138 + 34 * ((i - 24) / 66) + range(r, -2, 2)
       c.formDur = i < 10 ? range(r, 22, 28) : range(r, 12, 18)
       c.scale = i < 10 ? range(r, 2.8, 4.0) : range(r, 1.7, 3.6)
       c.r = range(r, 6, 13)
     } else {
-      c.birth = range(r, 112, 172)
+      c.birth = range(r, 105, 175)
       c.formDur = range(r, 6, 10)
       c.scale = range(r, 0.35, 0.95)
       c.r = range(r, 4.5, 15)
@@ -310,12 +310,12 @@ function design() {
     if (!chip && i % 2 === 1) { const p = list[i - 1]; c.home = p.home + range(r, 0.1, 0.25); c.r = p.r + range(r, -1, 1); c.y = p.y + range(r, -0.6, 0.6); c.pairPh = p.pairPh }
     // surface story: colour (some stay grey), posters, light traces
     const cls = r()
-    c.colorStart = cls < 0.5 ? range(r, 96, 158) : cls < 0.8 ? range(r, 158, 188) : 1e9
+    c.colorStart = cls < 0.62 ? range(r, 96, 150) : cls < 0.9 ? range(r, 150, 180) : 1e9
     c.colorDur = range(r, 14, 24)
     c.posterStart = !chip && r() < 0.32 ? range(r, 104, 175) : 1e9
     c.posterSeed = range(r, 0, 100)
     c.trailStart = !chip && r() < 0.5 ? range(r, 96, 150) : 1e9
-    c.dissolveStart = chip ? range(r, 219, 229) : 219 + range(r, 0, 12)
+    c.dissolveStart = chip ? range(r, 222, 230) : 222 + range(r, 0, 10)
     c.dissolveDur = range(r, 6, 9)
     c.seed = range(r, 0, 50)
     list.push(c)
@@ -325,7 +325,7 @@ function design() {
 
 // position and orientation of stone c at time t (pure function, also used for the trails)
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion()
-const radiusAt = (t) => 1 - 0.18 * win(165, 195, 205, 228, t)
+const radiusAt = (t) => 1 - 0.3 * win(160, 192, 208, 228, t)
 export function place(c, t, out) {
   const ph = c.ph
   const wander = 0.2 * Math.sin(0.031 * t + ph[0]) + 0.09 * Math.sin(0.077 * t + ph[1])
@@ -465,6 +465,7 @@ export async function createStones({ images, quality = 1 }) {
         mesh.visible = appear > 0.001 && !gone
         if (!mesh.visible && !(si < NMAIN)) return
         place(c, t, mesh)
+        mesh.scale.multiplyScalar(1 + 0.06 * pulseAt(t, 0) * P.climaxBoost)
         mesh.updateMatrixWorld()
         const u = mat.uniforms
         u.uAppear.value = appear
@@ -486,7 +487,7 @@ export async function createStones({ images, quality = 1 }) {
       })
       dataTex.needsUpdate = true
       pMat.uniforms.uTime.value = t; pMat.uniforms.uPx.value = px; pMat.uniforms.uFade.value = P.fade
-      release.visible = t > 218
+      release.visible = t > 221
 
       // trails
       let w = 0
