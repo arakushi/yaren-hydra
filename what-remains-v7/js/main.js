@@ -39,7 +39,7 @@ async function boot() {
   const world = await createWorld({ W, H, quality: QUALITY, assetBase: '../taslar/', assetFallback: 'https://raw.githubusercontent.com/arakushi/yaren-hydra/main/' })
   const hydra = new Hydra({ canvas: out, width: W, height: H, autoLoop: false, detectAudio: false, makeGlobal: true, precision: 'highp', enableStreamCapture: false })
   s0.init({ src: world.canvas, dynamic: true })
-  if (FLIP === null) FLIP = detectFlip(world, hydra)
+  if (FLIP === null) FLIP = true   // measured: bands arrive in reverse order
   buildHydra({ P, H, flip: FLIP })
 
   // ── one frame at time t ──

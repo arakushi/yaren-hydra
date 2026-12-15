@@ -238,11 +238,12 @@ const STONE_FS = /* glsl */`
     float spec = pow(max(dot(N, normalize(L + V)), 0.), 22.) * (.04 + .3 * chroma * m);
     float rim = pow(1. - abs(dot(N, V)), 3.);
     vec3 lit = base * (vec3(1., .97, .92) * key * 1.15 + vec3(.75, .8, .9) * fill * .3 + .34) * ao * uLight;
-    lit *= 1.75;
+    lit *= 1.3;
     lit += spec * vec3(1., .96, .9) + rim * .16 * base;
     lit += base * uGlow * .45 + rim * uGlow * .25;
     float dist = length(vWPos - cameraPosition);
-    lit *= exp(-max(dist - 9., 0.) / 26.);
+    lit *= exp(-max(dist - 11., 0.) / 34.);
+    lit += paint * m * .06 * (1. - scratch);
 
     // early stages: fragmented outlines, contour lines, a transparent shell
     float iso = vH * 9. + uSeed;

@@ -5,7 +5,7 @@
 // s0 has three bands: 0 stones · 1 dust · 2 lines and light traces.
 
 // ── SETUP ──
-W = 1200; H = 200            // preview. Master: W = 4800; H = 800
+W = 4800; H = 800            // master, full sharpness. If it runs slowly: W = 2400; H = 400
 await loadScript("https://cdn.jsdelivr.net/gh/arakushi/yaren-hydra@3a4ecdc/what-remains-v7/dist/wr-world.js")
 setResolution(W, H)
 cv = document.querySelector('canvas')
@@ -14,7 +14,7 @@ document.body.style.background = '#000'
 REPO = "https://raw.githubusercontent.com/arakushi/yaren-hydra/main/"
 WORLD = await WRK.createWorld({ W, H, quality: W >= 4800 ? 1 : 0.6, assetBase: REPO, assetFallback: REPO })
 s0.init({ src: WORLD.canvas, dynamic: true })
-WRK.defineHydra({ flip: false })
+WRK.defineHydra({ flip: true })
 
 // ── CLOCK + CONTROLS ──
 P = WRK.params(0)

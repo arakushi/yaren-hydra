@@ -100,7 +100,7 @@ export function params(t) {
   P.split = P.glitch * (0.6 + 0.4 * climax)
   P.scan = P.glitch * (0.5 + 0.5 * climax)
   P.thin = ss(226, 236, t)                               // glitch lines become thinner and sparser
-  P.sat = 1.25 + 0.3 * ss(140, 195, t) - 0.9 * ss(226, 238, t)
+  P.sat = 1.12 + 0.18 * ss(120, 195, t) - 0.8 * ss(226, 238, t)
   P.climax = climax
 
   // PHASE 05 · dissolution

@@ -10,10 +10,10 @@
 // The glitch never starts from random noise: every displaced or stretched pixel is sampled from the
 // stone layer, and the colour lines take their colour from the paint, so grey stones barely glitch.
 
-export function defineHydra({ flip = false } = {}) {
+export function defineHydra({ flip = true } = {}) {
   // GLSL expression for "sample band b of the source at vec2 variable v"
   const band = (b, v, tex = 'tSrc') => flip
-    ? `texture2D(${tex}, vec2(${v}.x, (${2 - b}. + 1. - clamp(${v}.y, .5 / resolution.y, 1. - .5 / resolution.y)) / 3.))`
+    ? `texture2D(${tex}, vec2(${v}.x, (${2 - b}. + clamp(${v}.y, .5 / resolution.y, 1. - .5 / resolution.y)) / 3.))`
     : `texture2D(${tex}, vec2(${v}.x, (${b}. + clamp(${v}.y, .5 / resolution.y, 1. - .5 / resolution.y)) / 3.))`
   const HASH = (v) => `fract(sin(dot(${v}, vec2(12.9898, 78.233))) * 43758.5453)`
 
@@ -53,7 +53,7 @@ export function defineHydra({ flip = false } = {}) {
       float sx = floor(uv.x * strips);
       float h1 = ${HASH('vec2(sx, 1.7)')}, h2 = ${HASH('vec2(sx, 2.3)')}, h3 = ${HASH('vec2(sx, 3.1)')};
       float dens = smoothstep(-.2, .75, _noise(vec3(uv.x * 4. - time * .035, time * .02, 3.)));   // dense and quiet regions travel
-      float on = step(h1, amt * (.14 + .75 * dens) * (1. - .6 * thin));
+      float on = step(h1, amt * (.05 + .38 * dens) * (1. - .6 * thin));
       float cyc = fract(h2 * 7. + time * (.03 + .08 * h3));
       on *= smoothstep(0., .15, cyc) * smoothstep(1., .7, cyc);      // columns fade in and out, never flash
       on *= step(fract(uv.x * strips), mix(1., .28, thin));
@@ -70,8 +70,8 @@ export function defineHydra({ flip = false } = {}) {
         float w = (1. - .65 * k) * (.35 + 2.6 * ch) * step(0., p.y) * step(p.y, 1.) * step(.08, c.a);
         acc = max(acc, c.rgb * w);
       }
-      acc = mix(vec3(dot(acc, vec3(.333))), acc, 1.35);
-      return vec4(max(acc, 0.) * on * 1.9, 1.);`,
+      acc = mix(vec3(dot(acc, vec3(.333))), acc, 1.25);
+      return vec4(max(acc, 0.) * on * .75, 1.);`,
   })
 
   setFunction({
@@ -107,10 +107,15 @@ export function defineHydra({ flip = false } = {}) {
       su += vec2(.002, .024) * (pl - .25) * glitch * smoothstep(0., .3, pre.a);
       // RGB channel separation, stronger in some column bands
       float cb = ${HASH('vec2(floor(uv.x * 36.), 7.)')};
-      vec2 sp = vec2(split * (.0012 + .0065 * cb * cb), 0.);
+      vec2 sp = vec2(split * (.0006 + .0035 * cb * cb), 0.);
       vec2 sr = su + sp, sb = su - sp;
       vec4 S = ${band(0, 'su')}, Sr = ${band(0, 'sr')}, Sb = ${band(0, 'sb')};
       S = vec4(Sr.r, S.g, Sb.b, max(S.a, max(Sr.a, Sb.a) * .85));
+      // sharpen the material: unsharp mask from four neighbours
+      vec2 px = 1. / resolution.xy;
+      vec2 n1 = su + vec2(px.x, 0.), n2 = su - vec2(px.x, 0.), n3 = su + vec2(0., px.y), n4 = su - vec2(0., px.y);
+      vec3 blur = (${band(0, 'n1')}.rgb + ${band(0, 'n2')}.rgb + ${band(0, 'n3')}.rgb + ${band(0, 'n4')}.rgb) * .25;
+      S.rgb = max(S.rgb + (S.rgb - blur) * .55, 0.);
 
       vec4 tr = texture2D(tTrace, uv), du = texture2D(tDust, uv), gl = texture2D(tGlitch, uv);
 
@@ -132,10 +137,10 @@ export function defineHydra({ flip = false } = {}) {
       col *= wg;
       float l = dot(col, vec3(.3, .59, .11));
       col = mix(vec3(l), col, sat);
-      col *= 1.55;                                                 // exposure
+      col *= 1.05;                                                 // exposure
       col = mix(col, col * col * (3. - 2. * clamp(col, 0., 1.)), .45);   // contrast: S curve, black stays black
       col = mix(col, 1. - exp(-col * 1.6), .35);                   // soft highlight roll off
-      col += (${HASH('uv * resolution.xy + fract(t * 7.31) * 911.')} - .5) * .022 * (.25 + l);   // grain
+      col += (${HASH('uv * resolution.xy + fract(t * 7.31) * 911.')} - .5) * .008 * (.25 + l);   // grain, very light
       col *= fade;
       col += vec3(1., .1, .1) * seams * step(abs(uv.x * 3. - floor(uv.x * 3. + .5)), 1.5 / resolution.x * 3.) * step(.01, uv.x) * step(uv.x, .99);
       return vec4(max(col, 0.), 1.);`,
@@ -148,7 +153,7 @@ export function buildHydra({ P, H, flip }) {
   defineHydra({ flip })
   const f = () => P.flush ? 0 : 1
   src(o1).fadeTo(() => P.traceMem * f(), 0.0035).maxIn(bandAt(s0, 2), 1).out(o1)
-  src(o2).modulate(noise(1.3, 0.03), 0.0011).fadeTo(() => P.dustMem * f(), 0.003).maxIn(bandAt(s0, 1), 1).out(o2)
+  src(o2).modulate(noise(1.3, 0.03), 0.0006).fadeTo(() => P.dustMem * f(), 0.003).maxIn(bandAt(s0, 1), 1).out(o2)
   src(o3).scrollY(() => -1.6 / H).fadeTo(() => (0.9 + 0.04 * P.climax) * f(), 0.004)
     .maxIn(vbleed(s0, () => P.bleed, () => P.thin, () => P.t), 1).out(o3)
   compose(o1, o2, o3, s0,
