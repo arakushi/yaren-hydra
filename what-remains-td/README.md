@@ -29,6 +29,10 @@ Lisans notu: TouchDesigner **Non-Commercial** lisansı en fazla 1280 × 1280 ç�
 | Resolution | 4800×800 / 2400×400 / 1200×200 |
 | Realtime clock | açık: duvar saatine göre oynar (projeksiyon). Kapalı: her kare tam 1/60 s (offline) |
 | Show wall seams | duvar birleşim çizgilerini kırmızı gösterir |
+| Stone spin speed | taşların kendi etrafında dönme hızı (1 = orijinal, 2 = iki kat) |
+| Stone travel speed | taşların duvarlar arasında dolaşma hızı |
+| Stone size | taş boyutu |
+| Glitch amount / Dust amount / Lines amount | glitch, toz ve çizgi miktarı |
 | Record 4:00 movie | tam bir döngüyü `movie_out` ile kaydeder (gerçek zaman kapatılır, her kare çizilir, 4:00'te durur) |
 
 Duvar başına çıktı: `wall_left`, `wall_centre`, `wall_right` (her biri 1600 × 800) üç projektöre ayrı ayrı gönderilebilir.

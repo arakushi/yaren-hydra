@@ -24,6 +24,11 @@ SH = os.path.join(ROOT, 'shaders')
 DATA = os.path.join(ROOT, 'data')
 if PY not in sys.path:
     sys.path.insert(0, PY)
+# a rebuild picks up changed python files without restarting TouchDesigner
+import importlib
+for _m in ('wr_timeline', 'wr_engine', 'wr_td'):
+    if _m in sys.modules:
+        importlib.reload(sys.modules[_m])
 
 LOG = []
 
@@ -153,6 +158,15 @@ comp.par.Resolution.val = SCALE_NAME
 page.appendToggle('Realtimeclock', label='Realtime clock')[0].val = True
 page.appendToggle('Seams', label='Show wall seams')
 page.appendPulse('Record', label='Record 4:00 movie')
+# live sliders (1 = exactly the v7 piece). Speeds change smoothly, the stones never jump.
+for name, label, hi in (('Spinspeed', 'Stone spin speed', 6), ('Travelspeed', 'Stone travel speed', 6),
+                        ('Stonesize', 'Stone size', 3), ('Glitchamount', 'Glitch amount', 3),
+                        ('Dustamount', 'Dust amount', 3), ('Linesamount', 'Lines amount', 3)):
+    p = page.appendFloat(name, label=label)[0]
+    p.default = 1
+    p.val = 1
+    p.normMin, p.normMax = 0, hi
+    p.clampMin, p.min = True, 0
 
 # ── shaders as DATs (common code is prepended, like the browser version does) ──
 C_DATA, C_NOISE, C_HYDRA = read('common_data.glsl'), read('common_noise.glsl'), read('common_hydra.glsl')

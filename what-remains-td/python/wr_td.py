@@ -14,7 +14,29 @@ FPS = 60.0
 S = {
     't': 0.0, 'keep': False, 'eng': None, 'scale': None, 'arrays': {}, 'static': {},
     'last_abs': None, 'recording': False,
+    'clk_t': None, 'spin': 0.0, 'travel': 0.0,     # live speed clocks (sliders)
 }
+
+
+def _par(comp, name, default=1.0):
+    p = getattr(comp.par, name, None)
+    return default if p is None else float(p.eval())
+
+
+def mods(comp):
+    """Sliders on the What Remains page. Speeds are integrated, so changing them never makes the
+    stones jump; after a seek or the loop the clocks restart from the timeline."""
+    import wr_timeline as TL
+    t = S['t']
+    ks, kt = _par(comp, 'Spinspeed'), _par(comp, 'Travelspeed')
+    if S['clk_t'] is None or not S['keep'] or abs(t - S['clk_t']) > 1.0:
+        S['spin'], S['travel'] = TL.SPIN(t) * ks, TL.TRAVEL(t) * kt
+    else:
+        S['spin'] += (TL.SPIN(t) - TL.SPIN(S['clk_t'])) * ks
+        S['travel'] += (TL.TRAVEL(t) - TL.TRAVEL(S['clk_t'])) * kt
+    S['clk_t'] = t
+    return {'spin': S['spin'], 'travel': S['travel'], 'travel_k': kt, 'size': _par(comp, 'Stonesize'),
+            'glitch': _par(comp, 'Glitchamount'), 'dust': _par(comp, 'Dustamount'), 'lines': _par(comp, 'Linesamount')}
 
 DYNAMIC = ['params', 'stones', 'trails']
 STATIC = {'fields': 'stone_fields.npy', 'lines': 'lines.npy', 'dust': 'dust_seed.npy', 'release': 'release.npy'}
@@ -64,7 +86,7 @@ def tick(comp):
             S['t'] = DURATION
             comp.par.Play = False
     eng = engine(scale)
-    params, stones, trails, P = eng.frame(S['t'], keep=S['keep'], seams=comp.par.Seams.eval())
+    params, stones, trails, P = eng.frame(S['t'], keep=S['keep'], seams=comp.par.Seams.eval(), mods=mods(comp))
     S['keep'] = True
     S['arrays'] = {'params': params, 'stones': stones, 'trails': trails}
     yaw = math.degrees(P['yaw'])

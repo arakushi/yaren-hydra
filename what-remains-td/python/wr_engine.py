@@ -81,15 +81,16 @@ def _qmul(a, b):
                      aw * bw - ax * bx - ay * by - az * bz], axis=1)
 
 
-def place(D, idx, t, with_matrix=True):
+def place(D, idx, t, with_matrix=True, travel=None, spin=None):
     """Vectorised place(): idx = stone indices, t = times (same length). Returns positions and
-    column-major 4x4 matrices (three.js Matrix4.compose)."""
+    column-major 4x4 matrices (three.js Matrix4.compose). travel / spin: the integrated clocks to
+    use instead of TRAVEL(t) / SPIN(t) (the live speed sliders change these)."""
     t = np.asarray(t, dtype=np.float64)
     ph = D.ph[idx]
     chip = D.chip[idx]
     wander = 0.2 * np.sin(0.031 * t + ph[:, 0]) + 0.09 * np.sin(0.077 * t + ph[:, 1])
     pair = np.where(chip, 0.0, 0.16 * np.sin(0.045 * t + D.pairPh[idx]) * D.pairSign[idx])
-    theta = D.home[idx] + wander + pair + D.dir[idx] * D.w[idx] * TL.TRAVEL_v(t) * np.where(chip, 1.4, 1.0)
+    theta = D.home[idx] + wander + pair + D.dir[idx] * D.w[idx] * (TL.TRAVEL_v(t) if travel is None else travel) * np.where(chip, 1.4, 1.0)
     arrive = 1 - _ss_v(D.birth[idx] - 4, D.birth[idx] + D.formDur[idx], t)
     radius_at = 1 - 0.3 * (_ss_v(160, 192, t) * (1 - _ss_v(208, 228, t)))
     rad = D.r[idx] * radius_at + 0.5 * np.sin(0.05 * t + ph[:, 2]) + 7 * arrive * arrive
@@ -97,7 +98,7 @@ def place(D, idx, t, with_matrix=True):
     pos = np.stack([np.sin(theta) * rad, y, -np.cos(theta) * rad], axis=1)
     if not with_matrix:
         return pos, None
-    q1 = _quat(D.axis[idx], D.spinRate[idx] * TL.SPIN_v(t) + D.rot0[idx])
+    q1 = _quat(D.axis[idx], D.spinRate[idx] * (TL.SPIN_v(t) if spin is None else spin) + D.rot0[idx])
     q2 = _quat(D.axis2[idx], 0.35 * np.sin(0.05 * t + ph[:, 4]))
     q = _qmul(q1, q2)
     sx = D.scale[idx] * D.mirror[idx]
@@ -131,9 +132,16 @@ class Engine:
         self.idx_all = np.arange(NST)
         self.ntr = len(self.D.trailed) * (TR_N - 1)
 
-    def frame(self, t, keep=True, seams=False):
+    def frame(self, t, keep=True, seams=False, mods=None):
+        """mods (live sliders): spin / travel = integrated clocks, travel_k = travel speed,
+        size, glitch, dust, lines = multipliers. None = exactly the v7 piece."""
         D = self.D
         P = TL.params(t)
+        m = mods or {}
+        for k in ('glitch', 'split', 'scan', 'bleed'):
+            P[k] = P[k] * m.get('glitch', 1.0)
+        P['dust'] = P['dust'] * m.get('dust', 1.0)
+        P['lines'] = P['lines'] * m.get('lines', 1.0)
         # ── params row ──
         vals = np.zeros(32, dtype=np.float32)
         P2 = dict(P)
@@ -146,8 +154,8 @@ class Engine:
 
         # ── stones ──
         tt = np.full(NST, t)
-        pos, M = place(D, self.idx_all, tt)
-        pulse_scale = 1 + 0.06 * TL.pulse_at(t, 0) * P['climaxBoost']
+        pos, M = place(D, self.idx_all, tt, travel=m.get('travel'), spin=m.get('spin'))
+        pulse_scale = (1 + 0.06 * TL.pulse_at(t, 0) * P['climaxBoost']) * m.get('size', 1.0)
         M[:, [0, 1, 2, 4, 5, 6, 8, 9, 10]] *= pulse_scale
         appear = _ss_v(D.birth - 2, D.birth + 3, t)
         appear = np.where(D.chip, appear * (1.0 if P['chips'] > 0 else 0.0), appear)
@@ -176,7 +184,10 @@ class Engine:
         ks = np.arange(TR_N)
         idx = np.repeat(tr, TR_N)
         times = t - np.tile(ks, n) * TR_DT * (1 + 0.6 * P['climax'])
-        tp, _ = place(D, idx, times, with_matrix=False)
+        trv = None
+        if m.get('travel') is not None:          # same trail shape, on the live travel clock
+            trv = m['travel'] - (TL.TRAVEL(t) - TL.TRAVEL_v(times)) * m.get('travel_k', 1.0)
+        tp, _ = place(D, idx, times, with_matrix=False, travel=trv)
         tp = tp.reshape(n, TR_N, 3)
         amt = _ss_v(D.trailStart[tr], D.trailStart[tr] + 12, t) * P['trail'] * _ss_v(D.birth[tr] + D.formDur[tr] * 0.6, D.birth[tr] + D.formDur[tr], t)
         tint = D.avg[D.tex[tr]]
