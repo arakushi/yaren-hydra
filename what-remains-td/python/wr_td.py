@@ -3,6 +3,7 @@
 import math
 import os
 import numpy as np
+import td                      # TouchDesigner globals (absTime, project) for this file module
 import wr_engine as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,7 +77,7 @@ def tick(comp):
     # advance the clock
     if comp.par.Play.eval():
         if comp.par.Realtimeclock.eval() and not S['recording']:
-            now = absTime.seconds
+            now = td.absTime.seconds
             dt = 1.0 / FPS if S['last_abs'] is None else min(0.1, max(0.0, now - S['last_abs']))
             S['last_abs'] = now
         else:
@@ -101,7 +102,7 @@ def apply_resolution(comp):
 def record(comp):
     """Record exactly one 4:00 loop (14 400 frames at 60 fps) with the Movie File Out TOP."""
     S['recording'] = True
-    project.realTime = False
+    td.project.realTime = False
     seek(0)
     comp.par.Play = True
     comp.op('movie_out').par.record = True
@@ -109,5 +110,5 @@ def record(comp):
 
 def stop_record(comp):
     comp.op('movie_out').par.record = False
-    project.realTime = True
+    td.project.realTime = True
     S['recording'] = False
