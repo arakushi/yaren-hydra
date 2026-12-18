@@ -32,6 +32,8 @@ Lisans notu: TouchDesigner **Non-Commercial** lisansı en fazla 1280 × 1280 ç�
 | Stone spin speed | taşların kendi etrafında dönme hızı (1 = orijinal, 2 = iki kat) |
 | Stone travel speed | taşların duvarlar arasında dolaşma hızı |
 | Stone size | taş boyutu |
+| Climax spin (3:00-3:34) | sadece climax'ta ekstra dönme (3 = climax'ta üç kat hızlı, öncesi/sonrası değişmez) |
+| Hero stones size (Living) | Arrival'da tek tek gelen ilk 10 taş Living'de bu kat büyür (2:30'dan büyür, 3:44'te geri küçülür) |
 | Glitch amount / Dust amount / Lines amount | glitch, toz ve çizgi miktarı |
 | Record 4:00 movie | tam bir döngüyü `movie_out` ile kaydeder (gerçek zaman kapatılır, her kare çizilir, 4:00'te durur) |
 

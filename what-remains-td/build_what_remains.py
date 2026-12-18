@@ -160,7 +160,8 @@ page.appendToggle('Seams', label='Show wall seams')
 page.appendPulse('Record', label='Record 4:00 movie')
 # live sliders (1 = exactly the v7 piece). Speeds change smoothly, the stones never jump.
 for name, label, hi in (('Spinspeed', 'Stone spin speed', 6), ('Travelspeed', 'Stone travel speed', 6),
-                        ('Stonesize', 'Stone size', 3), ('Glitchamount', 'Glitch amount', 3),
+                        ('Stonesize', 'Stone size', 3),
+                        ('Climaxspin', 'Climax spin (3:00-3:34)', 8), ('Herosize', 'Hero stones size (Living)', 4), ('Glitchamount', 'Glitch amount', 3),
                         ('Dustamount', 'Dust amount', 3), ('Linesamount', 'Lines amount', 3)):
     p = page.appendFloat(name, label=label)[0]
     p.default = 1

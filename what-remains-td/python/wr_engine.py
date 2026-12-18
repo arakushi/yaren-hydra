@@ -157,6 +157,10 @@ class Engine:
         pos, M = place(D, self.idx_all, tt, travel=m.get('travel'), spin=m.get('spin'))
         pulse_scale = (1 + 0.06 * TL.pulse_at(t, 0) * P['climaxBoost']) * m.get('size', 1.0)
         M[:, [0, 1, 2, 4, 5, 6, 8, 9, 10]] *= pulse_scale
+        # hero stones: the first ten (the ones that arrive alone in Arrival) grow in Living
+        hero = 1 + (m.get('hero', 1.0) - 1) * TL.win(150, 190, 212, 224, t)
+        if hero != 1:
+            M[:10, [0, 1, 2, 4, 5, 6, 8, 9, 10]] *= hero
         appear = _ss_v(D.birth - 2, D.birth + 3, t)
         appear = np.where(D.chip, appear * (1.0 if P['chips'] > 0 else 0.0), appear)
         gone = (D.dissolveStart < 1e8) & (t > D.dissolveStart + D.dissolveDur + 0.5)

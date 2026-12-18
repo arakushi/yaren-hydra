@@ -29,13 +29,15 @@ def mods(comp):
     import wr_timeline as TL
     t = S['t']
     ks, kt = _par(comp, 'Spinspeed'), _par(comp, 'Travelspeed')
+    # extra spin only around the climax (3:00 to 3:34, full at 3:12 to 3:25)
+    ks = ks * (1 + (_par(comp, 'Climaxspin') - 1) * TL.win(180, 192, 205, 214, t))
     if S['clk_t'] is None or not S['keep'] or abs(t - S['clk_t']) > 1.0:
         S['spin'], S['travel'] = TL.SPIN(t) * ks, TL.TRAVEL(t) * kt
     else:
         S['spin'] += (TL.SPIN(t) - TL.SPIN(S['clk_t'])) * ks
         S['travel'] += (TL.TRAVEL(t) - TL.TRAVEL(S['clk_t'])) * kt
     S['clk_t'] = t
-    return {'spin': S['spin'], 'travel': S['travel'], 'travel_k': kt, 'size': _par(comp, 'Stonesize'),
+    return {'spin': S['spin'], 'travel': S['travel'], 'travel_k': kt, 'size': _par(comp, 'Stonesize'), 'hero': _par(comp, 'Herosize'),
             'glitch': _par(comp, 'Glitchamount'), 'dust': _par(comp, 'Dustamount'), 'lines': _par(comp, 'Linesamount')}
 
 DYNAMIC = ['params', 'stones', 'trails']
