@@ -95,6 +95,14 @@ def sampler(mat, i, uname, top):
     return ok
 
 
+def wire(t, sources):
+    """Connect sources to inputs 0, 1, 2 ... of t. A multi-input TOP only opens its next free input
+    on a later frame, so inputs after the first are connected a few frames apart."""
+    t.inputConnectors[0].connect(sources[0])
+    for k, src in enumerate(sources[1:], start=1):
+        run("op(%r).inputConnectors[%d].connect(op(%r))" % (t.path, k, src.path), delayFrames=4 * k)
+
+
 def textdat(parent, name, text, x, y):
     d = parent.create(textDAT, name)
     d.text = text
@@ -363,8 +371,7 @@ for b, members in enumerate(layers):
     t = comp.create(glslTOP, 'layer%d' % b)
     t.nodeX, t.nodeY = 300, 600 - b * 250
     t.tags.add('wr_full')
-    for i, w in enumerate(walls):
-        t.inputConnectors[i].connect(w)          # GLSL TOP: input i (a new connector appears after each)
+    wire(t, walls)
     setp(t, 'pixeldat', dats['tile3'].path)
     setmenu(t, 'outputresolution', 'custom', 'Custom Resolution')
     setp(t, 'resolutionw', W)
@@ -392,8 +399,7 @@ def hydra_top(name, dat, inputs, x, y):
     t = comp.create(glslTOP, name)
     t.nodeX, t.nodeY = x, y
     t.tags.add('wr_full')
-    for k, i in enumerate(inputs):
-        t.inputConnectors[k].connect(i)
+    wire(t, inputs)
     setp(t, 'pixeldat', dats[dat].path)
     setmenu(t, 'outputresolution', 'custom', 'Custom Resolution')
     setp(t, 'resolutionw', W)
