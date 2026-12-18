@@ -363,8 +363,8 @@ for b, members in enumerate(layers):
     t = comp.create(glslTOP, 'layer%d' % b)
     t.nodeX, t.nodeY = 300, 600 - b * 250
     t.tags.add('wr_full')
-    for w in walls:
-        w.outputConnectors[0].connect(t)
+    for i, w in enumerate(walls):
+        t.inputConnectors[i].connect(w)          # GLSL TOP: input i (a new connector appears after each)
     setp(t, 'pixeldat', dats['tile3'].path)
     setmenu(t, 'outputresolution', 'custom', 'Custom Resolution')
     setp(t, 'resolutionw', W)
@@ -392,8 +392,8 @@ def hydra_top(name, dat, inputs, x, y):
     t = comp.create(glslTOP, name)
     t.nodeX, t.nodeY = x, y
     t.tags.add('wr_full')
-    for i in inputs:
-        i.outputConnectors[0].connect(t)
+    for k, i in enumerate(inputs):
+        t.inputConnectors[k].connect(i)
     setp(t, 'pixeldat', dats[dat].path)
     setmenu(t, 'outputresolution', 'custom', 'Custom Resolution')
     setp(t, 'resolutionw', W)
