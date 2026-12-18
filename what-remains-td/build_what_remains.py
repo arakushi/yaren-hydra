@@ -95,12 +95,18 @@ def sampler(mat, i, uname, top):
     return ok
 
 
-def wire(t, sources):
-    """Connect sources to inputs 0, 1, 2 ... of t. A multi-input TOP only opens its next free input
-    on a later frame, so inputs after the first are connected a few frames apart."""
-    t.inputConnectors[0].connect(sources[0])
-    for k, src in enumerate(sources[1:], start=1):
-        run("op(%r).inputConnectors[%d].connect(op(%r))" % (t.path, k, src.path), delayFrames=4 * k)
+def wire(t, sources, shader_dat):
+    """Connect sources to inputs 0, 1, 2 of GLSL TOP t (never more than 3: some TD builds do not
+    open a 4th input), then give it its shader. A new input only appears after the TOP cooks."""
+    for k, src in enumerate(sources):
+        for n in range(8):
+            if k < len(t.inputConnectors):
+                t.inputConnectors[k].connect(src)
+                break
+            t.cook(force=True)
+        else:
+            log('could not connect', src.path, 'to input', k, 'of', t.path)
+    setp(t, 'pixeldat', shader_dat.path)
 
 
 def textdat(parent, name, text, x, y):
@@ -161,7 +167,7 @@ mats_src = {
 for i, (n, (v, f, d)) in enumerate(mats_src.items()):
     dats[n + '_vert'] = textdat(comp, 'glsl_%s_vert' % n, d + C_DATA + C_NOISE + read(v), -1400, 600 - i * 120)
     dats[n + '_frag'] = textdat(comp, 'glsl_%s_frag' % n, d + C_DATA + C_NOISE + read(f), -1250, 600 - i * 120)
-for i, n in enumerate(['tile3', 'o1_trace', 'o2_dust', 'o3_bleed', 'compose']):
+for i, n in enumerate(['tile3', 'o1_trace', 'o2_dust', 'o3_bleed', 'comp_stone', 'comp_light', 'comp_front', 'comp_mix', 'comp_grade']):
     dats[n] = textdat(comp, 'glsl_' + n, C_DATA + C_HYDRA + read(n + '.glsl'), -1400, -200 - i * 120)
 
 # ── python: Script TOP callbacks, frame clock, controls ──
@@ -371,8 +377,7 @@ for b, members in enumerate(layers):
     t = comp.create(glslTOP, 'layer%d' % b)
     t.nodeX, t.nodeY = 300, 600 - b * 250
     t.tags.add('wr_full')
-    wire(t, walls)
-    setp(t, 'pixeldat', dats['tile3'].path)
+    wire(t, walls, dats['tile3'])
     setmenu(t, 'outputresolution', 'custom', 'Custom Resolution')
     setp(t, 'resolutionw', W)
     setp(t, 'resolutionh', H)
@@ -395,16 +400,15 @@ for pn, v in (('colorr', 0), ('colorg', 0), ('colorb', 0), ('alpha', 1)):
     setp(black, pn, v)
 
 
-def hydra_top(name, dat, inputs, x, y):
+def hydra_top(name, dat, inputs, x, y, fmt=('rgba8fixed', '8-bit fixed (RGBA)')):
     t = comp.create(glslTOP, name)
     t.nodeX, t.nodeY = x, y
     t.tags.add('wr_full')
-    wire(t, inputs)
-    setp(t, 'pixeldat', dats[dat].path)
+    wire(t, inputs, dats[dat])
     setmenu(t, 'outputresolution', 'custom', 'Custom Resolution')
     setp(t, 'resolutionw', W)
     setp(t, 'resolutionh', H)
-    setmenu(t, 'format', 'rgba8fixed', '8-bit fixed (RGBA)')     # Hydra buffers are 8 bit
+    setmenu(t, 'format', *fmt)                                    # Hydra buffers are 8 bit
     setmenu(t, 'inputfiltertype', 'nearest', 'Nearest Pixel')     # Hydra samples nearest
     setmenu(t, 'inputextenduv', 'hold', 'Hold')
     return t
@@ -421,10 +425,19 @@ for i, (n, dat, band) in enumerate((('o1', 'o1_trace', bands[2]), ('o2', 'o2_dus
 outs['o1'].comment = 'o1 · lines and light traces with persistence'
 outs['o2'].comment = 'o2 · dust, curling feedback turns grains into silk'
 outs['o3'].comment = 'o3 · vertical colour lines rising out of the painted stones'
-comp_top = hydra_top('compose', 'compose', [outs['o1'], outs['o2'], outs['o3'], bands[0], data['params']], 1100, 350)
-comp_top.comment = 'o0 · composite: glitch, RGB split, pulses every 9 s, grade, fade'
+# o0 composite, in four steps (a GLSL TOP takes at most 3 inputs here); same maths as compose()
+F16 = ('rgba16float', '16-bit float (RGBA)')
+c_stone = hydra_top('comp_stone', 'comp_stone', [bands[0], outs['o3'], data['params']], 1100, 450, F16)
+c_stone.comment = 'o0 · 1 stones with glitch (scanlines, blocks, RGB split) + colour lines'
+c_light = hydra_top('comp_light', 'comp_light', [outs['o1'], outs['o2'], data['params']], 1100, 300, F16)
+c_light.comment = 'o0 · 2 traces and dust with the 9 s pulse and the sweep'
+c_front = hydra_top('comp_front', 'comp_front', [outs['o1'], outs['o2']], 1100, 150, F16)
+c_mix = hydra_top('comp_mix', 'comp_mix', [c_stone, c_light, c_front], 1250, 350, F16)
+c_mix.comment = 'o0 · 3 layering'
+comp_top = hydra_top('compose', 'comp_grade', [c_mix, data['params']], 1400, 350)
+comp_top.comment = 'o0 · 4 grade, grain, fade'
 out = comp.create(nullTOP, 'OUT')
-out.nodeX, out.nodeY = 1350, 350
+out.nodeX, out.nodeY = 1550, 350
 out.inputConnectors[0].connect(comp_top)
 out.viewer = True
 

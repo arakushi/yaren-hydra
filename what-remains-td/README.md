@@ -40,7 +40,7 @@ Duvar başına çıktı: `wall_left`, `wall_centre`, `wall_right` (her biri 1600
 - `geo_stones`, `geo_dust`, `geo_release`, `geo_lines`, `geo_trails` + `mat_*` (GLSL MAT): instancing ile 3D dünya. Taşlar `atlas` (taslar PNG'lerinden) ile boyanır.
 - `cam_left/centre/right`: izleyicinin yerinde, 90° yatay açı, köşelerde birleşir. Oda Living'de yavaşça döner.
 - `render_l0..l2_*` (9 Render TOP) → `layer0` taşlar, `layer1` toz, `layer2` çizgiler + izler.
-- Hydra zinciri: `o1` (izler, feedback), `o2` (toz, kıvrılan feedback = ipek), `o3` (boyalı taşlardan yükselen dikey renk çizgileri), `compose` (scanline, blok kırılma, RGB ayrışması, 9 saniyelik pulse, grade, fade) → `OUT`.
+- Hydra zinciri: `o1` (izler, feedback), `o2` (toz, kıvrılan feedback = ipek), `o3` (boyalı taşlardan yükselen dikey renk çizgileri), `comp_stone` → `comp_light` / `comp_front` → `comp_mix` → `compose` (scanline, blok kırılma, RGB ayrışması, 9 saniyelik pulse, katmanlama, grade, fade) → `OUT`. Hydra'daki tek compose() dört adıma bölündü, çünkü bu TD sürümünde bir GLSL TOP en fazla 3 giriş alıyor. Matematik aynı.
 
 `shaders/` klasöründeki GLSL dosyaları tarayıcı sürümündeki (js/*.js) shader'ların TD'ye çevrilmiş hali. Kurulum scripti bunları DAT'lara kopyalar. Bir shader'ı değiştirmek istersen DAT'ı TD içinde düzenlemen yeterli.
 
