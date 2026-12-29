@@ -1,4 +1,4 @@
-// WHAT REMAINS · dust (background, hand-built version) · GLSL MAT vertex shader
+// WHAT REMAINS · dust v2 (crisp modern particles: sharp core, soft glow, twinkle) · GLSL MAT vertex shader
 // Put on a Geometry COMP that holds a Rectangle SOP (size 1 x 1), instanced 60000 times.
 // Uniforms (GLSL MAT > Vectors page):
 //   uTime     seconds 0..240           op('timer1')['timer_fraction'] * 240
@@ -65,12 +65,16 @@ void main() {
   float act = smoothstep(0., .04, uActive - s / NS);  // currents switch on one by one
   float life = pow(sin(3.14159 * age / L), 1.4);
   float bright = (.35 + .65 * h.z) * (.6 + .4 * aSeed.w);
-  vA = life * act * uAmt * bright;
+  float tw = .55 + .45 * sin(uTime * (1.5 + 4. * aSeed.y) + aSeed.z * 40.);   // each grain twinkles softly
+  vA = life * act * uAmt * bright * tw * .7;
   vec3 pal = h.z < .25 ? vec3(1., .34, .22) : h.z < .45 ? vec3(.2, .7, .85) : h.z < .62 ? vec3(1., .78, .25) : h.z < .78 ? vec3(.95, .38, .62) : vec3(.9, .9, .88);
   vCol = mix(vec3(.86, .86, .84), pal, uCol * step(.3, h.y));
   vec4 mv = uTDMats[TDCameraIndex()].cam * vec4(p, 1.);
   vec4 clip = uTDMats[TDCameraIndex()].proj * mv;
-  float size = max(1., (uView.y / 800.) * (1.1 + .9 * aSeed.w) * clamp(9. / -mv.z, .7, 1.6));
+  // a few big bright sparks, many fine grains; near grains bigger (depth)
+  float big = pow(aSeed.w, 6.);
+  float size = (uView.y / 200.) * (1.6 + 4.5 * big) * clamp(9. / -mv.z, .5, 2.2);
+  vA *= .6 + 1.6 * big;
   vPC = P.xy;                                        // rectangle corner, -.5 .. .5
   clip.xy += P.xy * size * 2. / uView * clip.w;
   gl_Position = clip;
