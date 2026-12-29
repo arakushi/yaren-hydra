@@ -215,7 +215,8 @@ def onCook(scriptOp):
             fog = math.exp(-max(math.sqrt(mid[0] ** 2 + mid[1] ** 2 + mid[2] ** 2) - 4.0, 0.0) / 26.0)
             # the growing tip glows a little (only while the line is still being drawn)
             tip = 1.0 if prog < reach - 0.001 else 0.0
-            b = bright * 0.55 * fog * amt
+            fresh = 1.0 - ss((t - start - dur) / 20.0)
+            b = mod.tl.lines() * (0.3 + 0.45 * fresh)
             poly = scriptOp.appendPoly(2, closed=False, addPoints=True)
             poly[0].point.P = p0
             poly[1].point.P = p1
